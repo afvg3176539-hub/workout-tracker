@@ -102,7 +102,7 @@
     </section>
 
     <!-- ПАНЕЛЬ БЫСТРЫХ ВКЛАДОК -->
-    <nav class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#141B2D] border border-white/15" aria-label="Разделы">
+    <nav class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-[#141B2D] border border-white/15" aria-label="Разделы">
       <button
         type="button"
         id="nav-all"
@@ -127,7 +127,27 @@
       >
         Программа
       </button>
+      <button
+        type="button"
+        id="nav-charts"
+        onclick="setActiveTab('charts')"
+        class="py-3 px-2 rounded-xl font-extrabold text-xs sm:text-sm text-center tap-anim text-slate-300 hover:text-white"
+      >
+        Динамика
+      </button>
     </nav>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ: ДИНАМИКА ВЕСОВ (ГРАФИКИ)                          -->
+    <!-- ========================================================= -->
+    <section id="sec-charts" class="hidden space-y-3">
+      <div class="rounded-2xl px-4 py-3 bg-fuchsia-500/20 border border-fuchsia-400/40">
+        <span class="text-xs sm:text-sm font-extrabold text-fuchsia-100">
+          📈 Графики строятся по слепкам весов при отметке тренировки выполненной
+        </span>
+      </div>
+      <div id="charts-list" class="space-y-3"></div>
+    </section>
 
     <!-- ========================================================= -->
     <!-- РАЗДЕЛ 1: ВСЕ 16 ТРЕНИРОВОК (ЧЕК-ЛИСТ КНОПОК)             -->
@@ -505,7 +525,8 @@
       doneSessions: {},
       doneExercises: {},
       exerciseLogs: {},
-      cardioLog: { min: '', hr: '' }
+      cardioLog: { min: '', hr: '' },
+      weightHistory: {}
     };
 
     function encodeCompactState(st) {
@@ -519,6 +540,7 @@
           e: Object.keys(st.doneExercises),
           l: st.exerciseLogs,
           c: st.cardioLog,
+          h: st.weightHistory || {},
           t: Date.now()
         };
         const json = JSON.stringify(payload);
@@ -552,6 +574,7 @@
           doneExercises,
           exerciseLogs: payload.l || {},
           cardioLog: payload.c || { min: '', hr: '' },
+          weightHistory: payload.h || {},
           _ts: payload.t || 0
         };
       } catch (e) {
@@ -567,7 +590,8 @@
           doneSessions: emb.doneSessions || {},
           doneExercises: emb.doneExercises || {},
           exerciseLogs: emb.exerciseLogs || {},
-          cardioLog: emb.cardioLog || { min: '', hr: '' }
+          cardioLog: emb.cardioLog || { min: '', hr: '' },
+          weightHistory: emb.weightHistory || {}
         };
       }
 
@@ -720,7 +744,7 @@
       appState.activeTab = tab;
       writeStorage();
 
-      const tabs = ['all', 'calendar', 'program'];
+      const tabs = ['all', 'calendar', 'program', 'charts'];
       tabs.forEach(t => {
         const btn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -733,19 +757,29 @@
       const secAll = document.getElementById('sec-all');
       const secCal = document.getElementById('sec-calendar');
       const secProg = document.getElementById('sec-program');
+      const secCharts = document.getElementById('sec-charts');
 
       if (tab === 'all') {
         secAll.classList.remove('hidden');
         secCal.classList.remove('hidden');
         secProg.classList.remove('hidden');
+        secCharts.classList.add('hidden');
       } else if (tab === 'calendar') {
         secAll.classList.add('hidden');
         secCal.classList.remove('hidden');
         secProg.classList.add('hidden');
+        secCharts.classList.add('hidden');
       } else if (tab === 'program') {
         secAll.classList.add('hidden');
         secCal.classList.add('hidden');
         secProg.classList.remove('hidden');
+        secCharts.classList.add('hidden');
+      } else if (tab === 'charts') {
+        secAll.classList.add('hidden');
+        secCal.classList.add('hidden');
+        secProg.classList.add('hidden');
+        secCharts.classList.remove('hidden');
+        renderCharts();
       }
     }
 
@@ -761,6 +795,7 @@
         showToast(`Снята отметка: ${item.date} (${item.name})`);
       } else {
         appState.doneSessions[sessionId] = true;
+        recordWeightSnapshot(item.type, item.date);
         showToast(`Сохранено: ${item.date} — ${item.name} 🔥`);
       }
 
@@ -815,6 +850,114 @@
         if (!parts.length) return '';
         return parts.join(' · ') + ' кг';
       } catch (e) { return ''; }
+    }
+
+    // =========================================================================
+    // 3.5. ДИНАМИКА ВЕСОВ: СЛЕПКИ ПРИ ОТМЕТКЕ И ГРАФИКИ
+    // =========================================================================
+    function recordWeightSnapshot(sessionType, dateStr) {
+      try {
+        if (!appState.weightHistory) appState.weightHistory = {};
+        const items = [];
+        if (sessionType === 'K') {
+          const min = parseFloat(appState.cardioLog && appState.cardioLog.min);
+          if (min > 0) items.push({ id: 'cardio', w: min });
+        } else {
+          const program = sessionType === 'A' ? PROGRAM_A : PROGRAM_B;
+          program.forEach(ex => {
+            if (ex.noWeight) return;
+            const log = appState.exerciseLogs[ex.id];
+            const w = parseFloat(log && log.w);
+            if (w > 0) items.push({ id: ex.id, w });
+          });
+        }
+        items.forEach(({ id, w }) => {
+          const arr = appState.weightHistory[id] || (appState.weightHistory[id] = []);
+          const last = arr[arr.length - 1];
+          if (last && last.d === dateStr) {
+            last.w = w;
+          } else {
+            arr.push({ d: dateStr, w });
+          }
+          if (arr.length > 24) arr.shift();
+        });
+      } catch (e) {}
+    }
+
+    function renderCharts() {
+      const list = document.getElementById('charts-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      const defs = [];
+      PROGRAM_A.forEach(ex => {
+        if (!ex.noWeight) defs.push({ id: ex.id, title: ex.title, unit: 'кг', color: '#FF3B30' });
+      });
+      PROGRAM_B.forEach(ex => {
+        if (!ex.noWeight) defs.push({ id: ex.id, title: ex.title, unit: 'кг', color: '#007AFF' });
+      });
+      defs.push({ id: 'cardio', title: 'Эллипс (минуты)', unit: 'мин', color: '#10B981' });
+
+      const hist = appState.weightHistory || {};
+      let shown = 0;
+
+      defs.forEach(def => {
+        const pts = hist[def.id];
+        if (!pts || pts.length < 2) return; // график — минимум по 2 точки
+        shown++;
+
+        const values = pts.map(p => p.w);
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const last = pts[pts.length - 1];
+        const first = pts[0];
+        const diff = last.w - first.w;
+        const diffTxt = (diff > 0 ? '+' : '') + diff.toLocaleString('ru-RU') + ' ' + def.unit;
+        const trendColor = diff > 0 ? '#34D399' : (diff < 0 ? '#FB7185' : '#94A3B8');
+
+        // Мини-SVG: ширина 300, высота 80, поля
+        const W = 300, H = 80, PL = 8, PR = 8, PT = 10, PB = 20;
+        const span = max - min;
+        const lo = span > 0 ? min - span * 0.15 : min - 1;
+        const hi = span > 0 ? max + span * 0.15 : max + 1;
+        const sx = i => PL + (pts.length === 1 ? 0 : (i / (pts.length - 1)) * (W - PL - PR));
+        const sy = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
+        const linePts = pts.map((p, i) => `${sx(i).toFixed(1)},${sy(p.w).toFixed(1)}`).join(' ');
+        const dots = pts.map((p, i) =>
+          `<circle cx="${sx(i).toFixed(1)}" cy="${sy(p.w).toFixed(1)}" r="2.6" fill="${def.color}" stroke="#0B0F19" stroke-width="1"/>`
+        ).join('');
+        const lastLabel = pts.length > 1
+          ? `<text x="${sx(pts.length - 1).toFixed(1)}" y="${(sy(last.w) - 6).toFixed(1)}" text-anchor="end" font-size="9" font-weight="800" fill="${def.color}">${last.w}</text>`
+          : '';
+        const firstLabel = `<text x="${sx(0).toFixed(1)}" y="${(sy(first.w) - 6).toFixed(1)}" font-size="8" fill="#64748B">${first.w}</text>`;
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl p-3 bg-[#141B2D] border border-white/10';
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold text-white">${def.title}</span>
+            <span class="text-[10px] font-bold" style="color:${trendColor}">${diffTxt}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" preserveAspectRatio="none">
+              <polyline points="${linePts}" fill="none" stroke="${def.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              ${dots}${firstLabel}${lastLabel}
+            </svg>
+          </div>
+          <div class="flex items-center justify-between mt-1 text-[10px] font-bold text-slate-400">
+            <span>мин ${min} · макс ${max}</span>
+            <span>посл. ${last.w} ${def.unit} (${last.d})</span>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+
+      if (!shown) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-2xl px-4 py-6 bg-[#141B2D] border border-white/10 text-center';
+        empty.innerHTML = '<span class="text-xs font-bold text-slate-400">Пока мало данных: слепки появятся после отметки тренировок с весами. График рисуется от двух точек.</span>';
+        list.appendChild(empty);
+      }
     }
 
     function renderWorkoutsGrid() {
@@ -1114,6 +1257,7 @@
         appState.doneExercises = {};
         appState.exerciseLogs = {};
         appState.cardioLog = { min: '', hr: '' };
+        appState.weightHistory = {};
         writeStorage();
         renderAll();
         btn.textContent = resetBtnLabel();
@@ -1127,6 +1271,7 @@
       renderWorkoutsGrid();
       renderCalendarGrid();
       renderPrograms();
+      renderCharts();
     }
 
     window.addEventListener('hashchange', () => {
