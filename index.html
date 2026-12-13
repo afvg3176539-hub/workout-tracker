@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Тренировки">
+  <title>Трекер тренировок — 4 недели</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0B0F19;
+      color: #F8FAFC;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 32px);
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      min-height: 44px;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    input, textarea {
+      font-size: 16px !important;
+      touch-action: manipulation;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .tap-anim {
+      transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+  </style>
+</head>
+<body class="bg-[#0B0F19] text-slate-50 antialiased">
+
+  <div class="max-w-lg mx-auto px-4 pt-4 pb-10 space-y-5">
+
+    <!-- 1. ВЕРХНЯЯ КАРТОЧКА ОБЩЕГО ПРОГРЕССА -->
+    <section class="rounded-3xl p-5 bg-gradient-to-br from-[#1A2236] via-[#131A2B] to-[#0F1523] border-2 border-amber-400/40 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+          Выполнено тренировок
+        </span>
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 text-slate-200">
+          13.12.2026 — 09.01.2027
+        </span>
+      </div>
+
+      <div class="flex items-end justify-between mt-1 mb-3">
+        <div class="flex items-baseline gap-2">
+          <span id="progress-done" class="text-5xl font-black tracking-tight text-white">0</span>
+          <span class="text-2xl font-extrabold text-slate-400">/ 16</span>
+        </div>
+        <div id="progress-pct" class="text-2xl font-black px-4 py-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25">
+          0%
+        </div>
+      </div>
+
+      <!-- Толстая яркая шкала прогресса -->
+      <div class="w-full h-5 bg-slate-950 rounded-full p-1 border border-white/15 overflow-hidden">
+        <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+      </div>
+
+      <div class="mt-3 flex items-center justify-between gap-2 text-xs font-bold">
+        <span id="storage-status" class="text-amber-300 flex items-center gap-1">
+          ● Подключение облака...
+        </span>
+        <span id="next-session-badge" class="text-slate-300 text-right">Следующая: 13.12 — А</span>
+      </div>
+    </section>
+
+    <!-- ПАНЕЛЬ БЫСТРЫХ ВКЛАДОК -->
+    <nav class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#141B2D] border border-white/15" aria-label="Разделы">
+      <button
+        type="button"
+        id="nav-all"
+        onclick="setActiveTab('all')"
+        class="py-3 px-2 rounded-xl font-extrabold text-xs sm:text-sm text-center tap-anim bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md"
+      >
+        Все (16)
+      </button>
+      <button
+        type="button"
+        id="nav-calendar"
+        onclick="setActiveTab('calendar')"
+        class="py-3 px-2 rounded-xl font-extrabold text-xs sm:text-sm text-center tap-anim text-slate-300 hover:text-white"
+      >
+        Календарь
+      </button>
+      <button
+        type="button"
+        id="nav-program"
+        onclick="setActiveTab('program')"
+        class="py-3 px-2 rounded-xl font-extrabold text-xs sm:text-sm text-center tap-anim text-slate-300 hover:text-white"
+      >
+        Программа
+      </button>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ 1: ВСЕ 16 ТРЕНИРОВОК (ЧЕК-ЛИСТ КНОПОК)             -->
+    <!-- ========================================================= -->
+    <section id="sec-all" class="space-y-3">
+      <div class="rounded-2xl px-4 py-3 bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-between gap-2">
+        <span class="text-xs sm:text-sm font-extrabold text-indigo-100">
+          👆 Нажми на тренировку, чтобы отметить
+        </span>
+        <span class="text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-indigo-400 text-slate-950 shrink-0">
+          16 занятий
+        </span>
+      </div>
+
+      <!-- Легенда цветов -->
+      <div class="grid grid-cols-3 gap-2 text-center text-xs font-extrabold">
+        <div class="py-1.5 px-2 rounded-xl bg-[#FF3B30]/20 border border-[#FF3B30]/60 text-[#FF8A80]">
+          А • Силовая А
+        </div>
+        <div class="py-1.5 px-2 rounded-xl bg-[#007AFF]/20 border border-[#007AFF]/60 text-[#7CC4FA]">
+          В • Силовая В
+        </div>
+        <div class="py-1.5 px-2 rounded-xl bg-[#10B981]/20 border border-[#10B981]/60 text-[#6EE7B7]">
+          К • Эллипс
+        </div>
+      </div>
+
+      <!-- Сетка 16 крупных карточек -->
+      <div id="workouts-grid" class="grid grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ 2: КАЛЕНДАРЬ НА 4 НЕДЕЛИ (13.12.2026 — 09.01.2027) -->
+    <!-- ========================================================= -->
+    <section id="sec-calendar" class="rounded-3xl p-4 bg-[#141B2D] border-2 border-white/15 space-y-3.5 shadow-xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-black text-white">Календарь на 4 недели</h2>
+          <p class="text-xs font-semibold text-slate-400">Нажимай на цветные дни для отметки</p>
+        </div>
+        <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-white/10 text-slate-200">
+          Дек — Янв
+        </span>
+      </div>
+
+      <!-- Дни недели -->
+      <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-black text-slate-400">
+        <div>Пн</div>
+        <div>Вт</div>
+        <div>Ср</div>
+        <div>Чт</div>
+        <div>Пт</div>
+        <div>Сб</div>
+        <div>Вс</div>
+      </div>
+
+      <!-- Ячейки календаря -->
+      <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+      <!-- Расшифровка -->
+      <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300 border-t border-white/10">
+        <span class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-[#FF3B30] inline-block"></span> А — Силовая А
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-[#007AFF] inline-block"></span> В — Силовая В
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-[#10B981] inline-block"></span> К — Эллипс
+        </span>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- РАЗДЕЛ 3: ПРОГРАММА ТРЕНИРОВОК + ЗАПИСЬ ВЕСОВ И ПОВТОРОВ  -->
+    <!-- ========================================================= -->
+    <section id="sec-program" class="space-y-5">
+
+      <!-- ТРЕНИРОВКА А -->
+      <article class="rounded-3xl p-4 bg-gradient-to-b from-[#2E1316] to-[#17121C] border-2 border-[#FF3B30] shadow-xl space-y-3.5">
+        <div>
+          <span class="inline-block text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#FF3B30] to-[#FF6B35] text-white shadow-sm mb-1.5">
+            Воскресенье • 35–45 мин
+          </span>
+          <h2 class="text-xl font-black text-white">Тренировка А — воскресенье</h2>
+          <p class="text-xs font-bold text-[#FF9E99] mt-0.5">Грудь, спина, ноги, плечи, корпус</p>
+        </div>
+
+        <div id="list-program-a" class="space-y-3"></div>
+      </article>
+
+      <!-- ТРЕНИРОВКА В -->
+      <article class="rounded-3xl p-4 bg-gradient-to-b from-[#0E243D] to-[#111827] border-2 border-[#007AFF] shadow-xl space-y-3.5">
+        <div>
+          <span class="inline-block text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#007AFF] to-[#00C6FF] text-slate-950 shadow-sm mb-1.5">
+            Четверг • 35–45 мин
+          </span>
+          <h2 class="text-xl font-black text-white">Тренировка В — четверг</h2>
+          <p class="text-xs font-bold text-[#7CC4FA] mt-0.5">Грудь, спина, задняя поверхность бедра, руки</p>
+        </div>
+
+        <div id="list-program-b" class="space-y-3"></div>
+      </article>
+
+      <!-- КАРДИО — ЭЛЛИПС -->
+      <article class="rounded-3xl p-4 bg-gradient-to-b from-[#0D2E26] to-[#111922] border-2 border-[#10B981] shadow-xl space-y-3.5">
+        <div>
+          <span class="inline-block text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#10B981] to-[#34D399] text-slate-950 shadow-sm mb-1.5">
+            Вторник и суббота • 15–25 мин
+          </span>
+          <h2 class="text-xl font-black text-white">Кардио — вторник и суббота</h2>
+          <p class="text-xs sm:text-sm font-medium text-emerald-100/90 mt-1.5 leading-relaxed">
+            Эллипс в умеренном темпе, чтобы можно было говорить без одышки. Начинаем с 12–15 минут, затем постепенно прибавляем по самочувствию.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          id="btn-cardio-check"
+          onclick="toggleExercise('cardio')"
+          class="w-full px-4 py-3 rounded-2xl border-2 font-extrabold text-sm flex items-center gap-3 text-left tap-anim bg-[#0A1F1A] border-[#10B981]/60 text-white"
+        >
+          <span id="icon-cardio-check" class="w-8 h-8 rounded-xl border-2 border-[#34D399] flex items-center justify-center shrink-0 font-black text-base"></span>
+          <span id="text-cardio-check">Отметить эллипс как выполненный</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl p-3 bg-[#091714] border-2 border-[#10B981]/40 focus-within:border-[#34D399]">
+            <label for="input-cardio-min" class="block text-xs font-extrabold text-[#6EE7B7] mb-1">
+              Минуты
+            </label>
+            <input
+              id="input-cardio-min"
+              type="number"
+              inputmode="decimal"
+              placeholder="15"
+              oninput="updateCardioField('min', this.value)"
+              class="w-full bg-transparent text-white font-black text-lg focus:outline-none placeholder:text-slate-600"
+            />
+          </div>
+
+          <div class="rounded-2xl p-3 bg-[#091714] border-2 border-[#10B981]/40 focus-within:border-[#34D399]">
+            <label for="input-cardio-hr" class="block text-xs font-extrabold text-[#6EE7B7] mb-1">
+              Уровень / Пульс
+            </label>
+            <input
+              id="input-cardio-hr"
+              type="text"
+              placeholder="Ур. 5 / 125"
+              oninput="updateCardioField('hr', this.value)"
+              class="w-full bg-transparent text-white font-black text-lg focus:outline-none placeholder:text-slate-600"
+            />
+          </div>
+        </div>
+      </article>
+
+      <!-- Кнопка сброса отметок упражнений -->
+      <button
+        type="button"
+        onclick="resetExerciseChecks()"
+        class="w-full py-4 px-4 rounded-2xl font-extrabold text-sm bg-amber-400/20 border-2 border-amber-400 text-amber-200 hover:bg-amber-400/30 tap-anim"
+      >
+        🔄 Сбросить отметки упражнений (веса останутся)
+      </button>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- БЛОК РЕЗЕРВНОГО СОХРАНЕНИЯ ДЛЯ SAFARI / IPHONE            -->
+    <!-- ========================================================= -->
+    <section class="rounded-3xl p-4 bg-[#141B2D] border border-white/15 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+          Надёжное сохранение на iPhone
+        </span>
+        <span id="sync-badge" class="text-[11px] font-bold text-emerald-400">
+          Облако + Файл
+        </span>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Прогресс автоматически сохраняется на устройстве при каждой отметке. Резервные варианты: <b>«Скачать с прогрессом»</b> — копия файла в «Файлы» iPhone, <b>«Скопировать код»</b> — перенос прогресса на другое устройство:
+      </p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onclick="downloadSelfWithState()"
+          class="py-3 px-3 rounded-2xl font-extrabold text-xs bg-emerald-500 text-slate-950 shadow-md tap-anim"
+        >
+          💾 Скачать с прогрессом
+        </button>
+        <button
+          type="button"
+          onclick="copyBackupCode()"
+          class="py-3 px-3 rounded-2xl font-extrabold text-xs bg-white/10 border border-white/20 text-white tap-anim"
+        >
+          📋 Скопировать код
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onclick="toggleRestoreBox()"
+        class="w-full py-2.5 px-3 rounded-xl font-bold text-xs bg-white/5 border border-white/10 text-slate-300 tap-anim"
+      >
+        📥 Восстановить из кода
+      </button>
+
+      <!-- Поле вставки кода -->
+      <div id="restore-box" class="hidden space-y-2 pt-1">
+        <textarea
+          id="restore-input"
+          rows="2"
+          placeholder="Вставь сюда скопированный код или ссылку..."
+          class="w-full rounded-xl p-3 bg-slate-950 border border-white/20 text-white text-xs focus:outline-none focus:border-amber-400"
+        ></textarea>
+        <button
+          type="button"
+          onclick="applyBackupCode()"
+          class="w-full py-3 rounded-xl font-black text-xs bg-amber-400 text-slate-950 tap-anim"
+        >
+          Восстановить мой прогресс
+        </button>
+      </div>
+    </section>
+
+    <!-- КНОПКА ПОЛНОГО СБРОСА МАРАФОНА -->
+    <footer class="pt-1">
+      <button
+        type="button"
+        id="btn-reset-all"
+        onclick="handleFullReset()"
+        class="w-full py-3.5 px-4 rounded-2xl font-bold text-xs bg-rose-950/60 border border-rose-500/40 text-rose-300 hover:bg-rose-900/60 tap-anim"
+      >
+        Сбросить весь прогресс плана (0 / 16)
+      </button>
+    </footer>
+
+  </div>
+
+  <!-- Всплывающая подсказка -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-msg" class="px-5 py-3 rounded-full bg-white text-slate-950 font-black text-sm shadow-2xl whitespace-nowrap">
+      Сохранено!
+    </div>
+  </div>
+
+  <script id="embedded-state-script">
+    // Вшитое состояние (обновляется автоматически при скачивании HTML-файла с прогрессом)
+    window.__EMBEDDED_WORKOUT_STATE__ = null;
+  </script>
+
+  <script>
+    // =========================================================================
+    // 1. ТОЧНЫЕ ДАННЫЕ 16 ТРЕНИРОВОК (13.12.2026 — 09.01.2027)
+    // =========================================================================
+    const SESSIONS = [
+      { id: 's1',  date: '13.12', dow: 'Вс', name: 'Силовая А', code: 'А', type: 'A' },
+      { id: 's2',  date: '15.12', dow: 'Вт', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's3',  date: '17.12', dow: 'Чт', name: 'Силовая В', code: 'В', type: 'B' },
+      { id: 's4',  date: '19.12', dow: 'Сб', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's5',  date: '20.12', dow: 'Вс', name: 'Силовая А', code: 'А', type: 'A' },
+      { id: 's6',  date: '22.12', dow: 'Вт', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's7',  date: '24.12', dow: 'Чт', name: 'Силовая В', code: 'В', type: 'B' },
+      { id: 's8',  date: '26.12', dow: 'Сб', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's9',  date: '27.12', dow: 'Вс', name: 'Силовая А', code: 'А', type: 'A' },
+      { id: 's10', date: '29.12', dow: 'Вт', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's11', date: '31.12', dow: 'Чт', name: 'Силовая В', code: 'В', type: 'B' },
+      { id: 's12', date: '02.01', dow: 'Сб', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's13', date: '03.01', dow: 'Вс', name: 'Силовая А', code: 'А', type: 'A' },
+      { id: 's14', date: '05.01', dow: 'Вт', name: 'Эллипс',    code: 'К', type: 'K' },
+      { id: 's15', date: '07.01', dow: 'Чт', name: 'Силовая В', code: 'В', type: 'B' },
+      { id: 's16', date: '09.01', dow: 'Сб', name: 'Эллипс',    code: 'К', type: 'K' }
+    ];
+
+    const CALENDAR_CELLS = [
+      { day: 7, muted: true }, { day: 8, muted: true }, { day: 9, muted: true },
+      { day: 10, muted: true }, { day: 11, muted: true }, { day: 12, muted: true },
+      { day: 13, sessionId: 's1' },
+
+      { day: 14 }, { day: 15, sessionId: 's2' }, { day: 16 },
+      { day: 17, sessionId: 's3' }, { day: 18 }, { day: 19, sessionId: 's4' },
+      { day: 20, sessionId: 's5' },
+
+      { day: 21 }, { day: 22, sessionId: 's6' }, { day: 23 },
+      { day: 24, sessionId: 's7' }, { day: 25 }, { day: 26, sessionId: 's8' },
+      { day: 27, sessionId: 's9' },
+
+      { day: 28 }, { day: 29, sessionId: 's10' }, { day: 30 },
+      { day: 31, sessionId: 's11' }, { day: 1 }, { day: 2, sessionId: 's12' },
+      { day: 3, sessionId: 's13' },
+
+      { day: 4 }, { day: 5, sessionId: 's14' }, { day: 6 },
+      { day: 7, sessionId: 's15' }, { day: 8 }, { day: 9, sessionId: 's16' },
+      { day: 10, muted: true }
+    ];
+
+    const PROGRAM_A = [
+      { id: 'a1', num: 1, title: 'Жим гантелей лёжа', plan: '3×10–12', noWeight: false, phW: '16', phS: '3', phR: '12' },
+      { id: 'a2', num: 2, title: 'Тяга гантели одной рукой', plan: '3×12 на сторону', noWeight: false, phW: '18', phS: '3', phR: '12' },
+      { id: 'a3', num: 3, title: 'Приседания с гантелью', plan: '3×12', noWeight: false, phW: '20', phS: '3', phR: '12' },
+      { id: 'a4', num: 4, title: 'Жим гантелей сидя', plan: '2×12', noWeight: false, phW: '12', phS: '2', phR: '12' },
+      { id: 'a5', num: 5, title: 'Планка', plan: '2×30–40 сек', noWeight: true, phS: '2', phR: '40' }
+    ];
+
+    const PROGRAM_B = [
+      { id: 'b1', num: 1, title: 'Жим гантелей на наклонной скамье', plan: '3×10–12', noWeight: false, phW: '14', phS: '3', phR: '12' },
+      { id: 'b2', num: 2, title: 'Тяга двух гантелей в наклоне', plan: '3×12', noWeight: false, phW: '14', phS: '3', phR: '12' },
+      { id: 'b3', num: 3, title: 'Румынская тяга', plan: '3×12', noWeight: false, phW: '16', phS: '3', phR: '12' },
+      { id: 'b4', num: 4, title: 'Выпады', plan: '2×10 на ногу', noWeight: false, phW: '10', phS: '2', phR: '10' },
+      { id: 'b5', num: 5, title: 'Подъём гантелей на бицепс', plan: '2×12', noWeight: false, phW: '10', phS: '2', phR: '12' }
+    ];
+
+    // =========================================================================
+    // 2. МНОГОУРОВНЕВОЕ СОХРАНЕНИЕ (ОБЛАКО + ВШИТОЕ СОСТОЯНИЕ + URL + MEMORY)
+    // =========================================================================
+    const NAME_PREFIX = 'WT4W:';
+    const LS_KEY = 'wt4w_state_v1';
+    window.__cloudSaveFn = null;
+
+    let appState = {
+      activeTab: 'all',
+      doneSessions: {},
+      doneExercises: {},
+      exerciseLogs: {},
+      cardioLog: { min: '', hr: '' }
+    };
+
+    function encodeCompactState(st) {
+      try {
+        let mask = 0;
+        SESSIONS.forEach((s, idx) => {
+          if (st.doneSessions[s.id]) mask |= (1 << idx);
+        });
+        const payload = {
+          m: mask.toString(16),
+          e: Object.keys(st.doneExercises),
+          l: st.exerciseLogs,
+          c: st.cardioLog
+        };
+        const json = JSON.stringify(payload);
+        return btoa(unescape(encodeURIComponent(json)));
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function decodeCompactState(code) {
+      try {
+        let clean = (code || '').trim();
+        if (clean.includes('#s=')) {
+          clean = clean.split('#s=')[1].split('&')[0];
+        } else if (clean.startsWith('s=')) {
+          clean = clean.slice(2);
+        }
+        if (!clean) return null;
+        const json = decodeURIComponent(escape(atob(clean)));
+        const payload = JSON.parse(json);
+        const mask = parseInt(payload.m || '0', 16);
+        const doneSessions = {};
+        SESSIONS.forEach((s, idx) => {
+          if (mask & (1 << idx)) doneSessions[s.id] = true;
+        });
+        const doneExercises = {};
+        (payload.e || []).forEach(id => { doneExercises[id] = true; });
+        return {
+          activeTab: appState.activeTab || 'all',
+          doneSessions,
+          doneExercises,
+          exerciseLogs: payload.l || {},
+          cardioLog: payload.c || { min: '', hr: '' }
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function readInitialLocalState() {
+      if (window.__EMBEDDED_WORKOUT_STATE__) {
+        const emb = window.__EMBEDDED_WORKOUT_STATE__;
+        appState = {
+          activeTab: emb.activeTab || 'all',
+          doneSessions: emb.doneSessions || {},
+          doneExercises: emb.doneExercises || {},
+          exerciseLogs: emb.exerciseLogs || {},
+          cardioLog: emb.cardioLog || { min: '', hr: '' }
+        };
+      }
+
+      // Автосохранение на устройстве (переживает закрытие вкладки/браузера)
+      try {
+        const ls = window.localStorage.getItem(LS_KEY);
+        if (ls) {
+          const fromLs = decodeCompactState(ls);
+          if (fromLs) appState = fromLs;
+        }
+      } catch (e) {}
+
+      try {
+        if (window.location.hash && window.location.hash.includes('s=')) {
+          const fromHash = decodeCompactState(window.location.hash);
+          if (fromHash) {
+            appState = fromHash;
+            return;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        if (window.name && window.name.startsWith(NAME_PREFIX)) {
+          const fromName = decodeCompactState(window.name.slice(NAME_PREFIX.length));
+          if (fromName) {
+            appState = fromName;
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function writeStorage() {
+      const compact = encodeCompactState(appState);
+
+      if (typeof window.__cloudSaveFn === 'function') {
+        window.__cloudSaveFn(appState);
+      }
+
+      try {
+        if (compact) window.localStorage.setItem(LS_KEY, compact);
+      } catch (e) {}
+
+      try {
+        if (compact && window.location.protocol.startsWith('http')) {
+          window.history.replaceState(null, '', '#s=' + compact);
+        }
+      } catch (e) {}
+
+      try {
+        if (compact) window.name = NAME_PREFIX + compact;
+      } catch (e) {}
+    }
+
+    function downloadSelfWithState() {
+      try {
+        const stateJson = JSON.stringify(appState);
+        let html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const markerRegex = /window\.__EMBEDDED_WORKOUT_STATE__\s*=\s*[\s\S]*?;/;
+        html = html.replace(markerRegex, `window.__EMBEDDED_WORKOUT_STATE__ = ${stateJson};`);
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const doneCount = Object.keys(appState.doneSessions).length;
+        a.download = `workout_tracker_${doneCount}_of_16.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast('Файл с прогрессом сохранён! 💾');
+      } catch (e) {
+        copyBackupCode();
+      }
+    }
+
+    function copyBackupCode() {
+      const compact = encodeCompactState(appState);
+      const baseUrl = window.location.protocol.startsWith('http')
+        ? window.location.href.split('#')[0] + '#s=' + compact
+        : compact;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(baseUrl).then(() => {
+          showToast('Код прогресса скопирован! 📋');
+        }).catch(() => {
+          fallbackCopy(baseUrl);
+        });
+      } else {
+        fallbackCopy(baseUrl);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const box = document.getElementById('restore-box');
+      const inp = document.getElementById('restore-input');
+      box.classList.remove('hidden');
+      inp.value = text;
+      inp.focus();
+      inp.select();
+      try {
+        document.execCommand('copy');
+        showToast('Код прогресса скопирован! 📋');
+      } catch (e) {
+        showToast('Скопируй код из поля ниже');
+      }
+    }
+
+    function toggleRestoreBox() {
+      const box = document.getElementById('restore-box');
+      box.classList.toggle('hidden');
+    }
+
+    function applyBackupCode() {
+      const val = document.getElementById('restore-input').value;
+      const decoded = decodeCompactState(val);
+      if (decoded) {
+        appState = decoded;
+        writeStorage();
+        renderAll();
+        document.getElementById('restore-box').classList.add('hidden');
+        showToast('Прогресс успешно восстановлен! 🎉');
+      } else {
+        showToast('Неверный код. Вставь полную ссылку или код');
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(text) {
+      const box = document.getElementById('toast');
+      const msg = document.getElementById('toast-msg');
+      msg.textContent = text;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2000);
+    }
+
+    // =========================================================================
+    // 3. НАВИГАЦИЯ ПО ВКЛАДКАМ
+    // =========================================================================
+    function setActiveTab(tab) {
+      appState.activeTab = tab;
+      writeStorage();
+
+      const tabs = ['all', 'calendar', 'program'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          btn.className = 'py-3 px-2 rounded-xl font-extrabold text-xs sm:text-sm text-center tap-anim bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md';
+        } else {
+          btn.className = 'py-3 px-2 rounded-xl font-extrabold text-xs sm:text-sm text-center tap-anim text-slate-300 hover:text-white bg-transparent';
+        }
+      });
+
+      const secAll = document.getElementById('sec-all');
+      const secCal = document.getElementById('sec-calendar');
+      const secProg = document.getElementById('sec-program');
+
+      if (tab === 'all') {
+        secAll.classList.remove('hidden');
+        secCal.classList.remove('hidden');
+        secProg.classList.remove('hidden');
+      } else if (tab === 'calendar') {
+        secAll.classList.add('hidden');
+        secCal.classList.remove('hidden');
+        secProg.classList.add('hidden');
+      } else if (tab === 'program') {
+        secAll.classList.add('hidden');
+        secCal.classList.add('hidden');
+        secProg.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 4. ПЕРЕКЛЮЧЕНИЕ ВЫПОЛНЕНИЯ ТРЕНИРОВКИ (1..16)
+    // =========================================================================
+    function toggleSession(sessionId) {
+      const item = SESSIONS.find(s => s.id === sessionId);
+      if (!item) return;
+
+      if (appState.doneSessions[sessionId]) {
+        delete appState.doneSessions[sessionId];
+        showToast(`Снята отметка: ${item.date} (${item.name})`);
+      } else {
+        appState.doneSessions[sessionId] = true;
+        showToast(`Сохранено: ${item.date} — ${item.name} 🔥`);
+      }
+
+      writeStorage();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. ОТРИСОВКА ПРОГРЕССА, СПИСКА 16 ТРЕНИРОВОК И КАЛЕНДАРЯ
+    // =========================================================================
+    function getTodayStr() {
+      const now = new Date();
+      return String(now.getDate()).padStart(2, '0') + '.' + String(now.getMonth() + 1).padStart(2, '0');
+    }
+
+    function renderProgress() {
+      const total = SESSIONS.length;
+      const done = Object.keys(appState.doneSessions).length;
+      const pct = Math.round((done / total) * 100);
+
+      document.getElementById('progress-done').textContent = done;
+      document.getElementById('progress-pct').textContent = `${pct}%`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      const next = SESSIONS.find(s => !appState.doneSessions[s.id]);
+      const badge = document.getElementById('next-session-badge');
+      if (next) {
+        badge.textContent = `Далее: ${next.date} (${next.dow}) — ${next.name}`;
+      } else {
+        badge.textContent = 'Все 16 тренировок пройдены! 🏆';
+      }
+
+      const resetBtn = document.getElementById('btn-reset-all');
+      if (resetBtn && !confirmReset) {
+        resetBtn.textContent = `Сбросить весь прогресс плана (${done} / 16)`;
+      }
+    }
+
+    function renderWorkoutsGrid() {
+      const grid = document.getElementById('workouts-grid');
+      grid.innerHTML = '';
+      const todayStr = getTodayStr();
+
+      SESSIONS.forEach(s => {
+        const isDone = !!appState.doneSessions[s.id];
+        const isToday = s.date === todayStr;
+
+        let cardClass = '';
+        let badgeClass = '';
+        let subTextClass = '';
+
+        if (isDone) {
+          if (s.type === 'A') {
+            cardClass = 'bg-gradient-to-br from-[#FF3B30] to-[#FF6B35] border-[#FF9E99] text-white shadow-lg shadow-[#FF3B30]/30';
+          } else if (s.type === 'B') {
+            cardClass = 'bg-gradient-to-br from-[#007AFF] to-[#00C6FF] border-[#BAE6FD] text-slate-950 shadow-lg shadow-[#007AFF]/30';
+          } else {
+            cardClass = 'bg-gradient-to-br from-[#10B981] to-[#34D399] border-[#A7F3D0] text-slate-950 shadow-lg shadow-[#10B981]/30';
+          }
+          badgeClass = 'bg-white text-slate-950';
+          subTextClass = s.type === 'A' ? 'text-white/95' : 'text-slate-900';
+        } else {
+          if (s.type === 'A') {
+            cardClass = 'bg-[#231419] border-[#FF3B30]/70 text-white hover:border-[#FF3B30]';
+            badgeClass = 'bg-gradient-to-r from-[#FF3B30] to-[#FF6B35] text-white';
+            subTextClass = 'text-[#FF9E99]';
+          } else if (s.type === 'B') {
+            cardClass = 'bg-[#102033] border-[#007AFF]/70 text-white hover:border-[#007AFF]';
+            badgeClass = 'bg-gradient-to-r from-[#007AFF] to-[#00C6FF] text-slate-950';
+            subTextClass = 'text-[#7CC4FA]';
+          } else {
+            cardClass = 'bg-[#0F2620] border-[#10B981]/70 text-white hover:border-[#10B981]';
+            badgeClass = 'bg-gradient-to-r from-[#10B981] to-[#34D399] text-slate-950';
+            subTextClass = 'text-[#6EE7B7]';
+          }
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-3.5 rounded-2xl border-2 flex flex-col justify-between gap-2.5 text-left tap-anim ${cardClass}${
+          isToday && !isDone ? ' ring-4 ring-amber-400/90 shadow-xl shadow-amber-500/25' : ''
+        }`;
+        btn.onclick = () => toggleSession(s.id);
+
+        btn.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <span class="px-2.5 py-0.5 rounded-lg font-black text-xs ${badgeClass}">
+              ${s.code}
+            </span>
+            <span class="w-7 h-7 rounded-full border-2 flex items-center justify-center font-black text-sm ${
+              isDone
+                ? 'bg-white border-white text-slate-950'
+                : 'border-white/35 bg-black/25 text-transparent'
+            }">
+              ✓
+            </span>
+          </div>
+          <div>
+            <div class="text-base font-black leading-tight">
+              ${s.date} (${s.dow})${isToday ? ' <span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 align-middle">Сегодня</span>' : ''}
+            </div>
+            <div class="text-xs font-extrabold mt-0.5 ${subTextClass}">
+              ${isDone ? '✓ ' + s.name : s.name}
+            </div>
+          </div>
+        `;
+
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderCalendarGrid() {
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      CALENDAR_CELLS.forEach(cell => {
+        if (!cell.sessionId) {
+          const empty = document.createElement('div');
+          empty.className = `aspect-square rounded-xl flex items-center justify-center text-xs font-bold ${
+            cell.muted ? 'bg-white/[0.02] text-slate-600' : 'bg-white/[0.05] text-slate-400'
+          }`;
+          empty.textContent = cell.day;
+          grid.appendChild(empty);
+          return;
+        }
+
+        const session = SESSIONS.find(s => s.id === cell.sessionId);
+        const isDone = !!appState.doneSessions[cell.sessionId];
+        const isToday = session.date === getTodayStr();
+
+        let style = '';
+        if (isDone) {
+          if (session.type === 'A') {
+            style = 'bg-gradient-to-br from-[#FF3B30] to-[#FF6B35] border-white text-white shadow-md shadow-[#FF3B30]/40';
+          } else if (session.type === 'B') {
+            style = 'bg-gradient-to-br from-[#007AFF] to-[#00C6FF] border-white text-slate-950 shadow-md shadow-[#007AFF]/40';
+          } else {
+            style = 'bg-gradient-to-br from-[#10B981] to-[#34D399] border-white text-slate-950 shadow-md shadow-[#10B981]/40';
+          }
+        } else {
+          if (session.type === 'A') {
+            style = 'bg-[#FF3B30]/20 border-[#FF3B30] text-[#FF9E99]';
+          } else if (session.type === 'B') {
+            style = 'bg-[#007AFF]/20 border-[#007AFF] text-[#7CC4FA]';
+          } else {
+            style = 'bg-[#10B981]/20 border-[#10B981] text-[#6EE7B7]';
+          }
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `aspect-square rounded-xl border-2 flex flex-col items-center justify-center leading-none tap-anim p-0.5 ${style}${
+          isToday && !isDone ? ' ring-2 ring-amber-400' : ''
+        }`;
+        btn.onclick = () => toggleSession(cell.sessionId);
+
+        btn.innerHTML = `
+          <span class="text-xs font-black">${cell.day}</span>
+          <span class="text-[11px] font-black mt-1">${isDone ? '✓' : session.code}</span>
+        `;
+
+        grid.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 6. УПРАЖНЕНИЯ, ЗАПИСЬ ВЕСОВ/ПОДХОДОВ/ПОВТОРОВ И КАРДИО
+    // =========================================================================
+    function toggleExercise(exId) {
+      if (appState.doneExercises[exId]) {
+        delete appState.doneExercises[exId];
+      } else {
+        appState.doneExercises[exId] = true;
+      }
+      writeStorage();
+      renderPrograms();
+    }
+
+    function updateExerciseField(exId, field, value) {
+      if (!appState.exerciseLogs[exId]) {
+        appState.exerciseLogs[exId] = { w: '', s: '', r: '' };
+      }
+      appState.exerciseLogs[exId][field] = value;
+      writeStorage();
+    }
+
+    function updateCardioField(field, value) {
+      appState.cardioLog[field] = value;
+      writeStorage();
+    }
+
+    function resetExerciseChecks() {
+      appState.doneExercises = {};
+      writeStorage();
+      renderPrograms();
+      showToast('Отметки упражнений сброшены, веса сохранены ✅');
+    }
+
+    function renderExerciseList(containerId, exercises, theme) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      const isA = theme === 'A';
+      const accentBorder = isA ? 'border-[#FF3B30]/45' : 'border-[#007AFF]/45';
+      const accentText = isA ? 'text-[#FF9E99]' : 'text-[#7CC4FA]';
+      const checkActiveClass = isA
+        ? 'bg-gradient-to-r from-[#FF3B30] to-[#FF6B35] border-[#FF9E99] text-white'
+        : 'bg-gradient-to-r from-[#007AFF] to-[#00C6FF] border-[#BAE6FD] text-slate-950';
+
+      exercises.forEach(ex => {
+        const isDone = !!appState.doneExercises[ex.id];
+        const saved = appState.exerciseLogs[ex.id] || { w: '', s: '', r: '' };
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border-2 transition-colors space-y-3 ${
+          isDone
+            ? 'bg-emerald-500/15 border-emerald-400'
+            : `bg-[#0F131F] ${accentBorder}`
+        }`;
+
+        const headerBtn = document.createElement('button');
+        headerBtn.type = 'button';
+        headerBtn.className = 'w-full flex items-center gap-3 text-left tap-anim';
+        headerBtn.onclick = () => toggleExercise(ex.id);
+
+        headerBtn.innerHTML = `
+          <span class="w-9 h-9 rounded-xl border-2 flex items-center justify-center shrink-0 font-black text-base ${
+            isDone ? checkActiveClass : 'border-white/35 bg-white/5 text-transparent'
+          }">
+            ✓
+          </span>
+          <div class="flex-1">
+            <div class="text-base font-black leading-snug ${isDone ? 'line-through text-emerald-200' : 'text-white'}">
+              ${ex.num}. ${ex.title}
+            </div>
+            <div class="text-xs font-extrabold mt-0.5 ${isDone ? 'text-emerald-300' : accentText}">
+              План: ${ex.plan}
+            </div>
+          </div>
+        `;
+
+        card.appendChild(headerBtn);
+
+        const grid = document.createElement('div');
+        grid.className = ex.noWeight ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-3 gap-2';
+
+        if (!ex.noWeight) {
+          grid.appendChild(buildFieldBox(ex.id, 'w', 'Вес кг', 'decimal', ex.phW, saved.w, accentBorder, accentText));
+        }
+        grid.appendChild(buildFieldBox(ex.id, 's', 'Подходы', 'numeric', ex.phS, saved.s, accentBorder, accentText));
+        grid.appendChild(buildFieldBox(ex.id, 'r', ex.noWeight ? 'Секунды' : 'Повторы', 'numeric', ex.phR, saved.r, accentBorder, accentText));
+
+        card.appendChild(grid);
+        container.appendChild(card);
+      });
+    }
+
+    function buildFieldBox(exId, fieldKey, labelText, inputMode, placeholder, val, borderCls, labelCls) {
+      const wrap = document.createElement('div');
+      wrap.className = `rounded-xl px-2.5 py-2 bg-[#161C2E] border ${borderCls} focus-within:border-white`;
+
+      const lbl = document.createElement('label');
+      lbl.className = `block text-[11px] font-extrabold ${labelCls} mb-1`;
+      lbl.textContent = labelText;
+
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.inputMode = inputMode;
+      if (inputMode === 'decimal') inp.step = '0.5';
+      inp.placeholder = placeholder;
+      inp.value = val || '';
+      inp.className = 'w-full bg-transparent text-white font-black text-base focus:outline-none placeholder:text-slate-600';
+      inp.oninput = (e) => updateExerciseField(exId, fieldKey, e.target.value);
+
+      wrap.appendChild(lbl);
+      wrap.appendChild(inp);
+      return wrap;
+    }
+
+    function renderPrograms() {
+      renderExerciseList('list-program-a', PROGRAM_A, 'A');
+      renderExerciseList('list-program-b', PROGRAM_B, 'B');
+
+      const cardioDone = !!appState.doneExercises['cardio'];
+      const btnCardio = document.getElementById('btn-cardio-check');
+      const iconCardio = document.getElementById('icon-cardio-check');
+      const textCardio = document.getElementById('text-cardio-check');
+
+      if (cardioDone) {
+        btnCardio.className = 'w-full px-4 py-3 rounded-2xl border-2 font-extrabold text-sm flex items-center gap-3 text-left tap-anim bg-gradient-to-r from-[#10B981] to-[#34D399] border-white text-slate-950 shadow-lg shadow-[#10B981]/30';
+        iconCardio.className = 'w-8 h-8 rounded-xl bg-white text-slate-950 flex items-center justify-center shrink-0 font-black text-base';
+        iconCardio.textContent = '✓';
+        textCardio.textContent = 'Эллипс выполнен! ✅';
+      } else {
+        btnCardio.className = 'w-full px-4 py-3 rounded-2xl border-2 font-extrabold text-sm flex items-center gap-3 text-left tap-anim bg-[#0A1F1A] border-[#10B981]/60 text-white';
+        iconCardio.className = 'w-8 h-8 rounded-xl border-2 border-[#34D399] flex items-center justify-center shrink-0 font-black text-base';
+        iconCardio.textContent = '';
+        textCardio.textContent = 'Отметить эллипс как выполненный';
+      }
+
+      document.getElementById('input-cardio-min').value = appState.cardioLog.min || '';
+      document.getElementById('input-cardio-hr').value = appState.cardioLog.hr || '';
+    }
+
+    // =========================================================================
+    // 7. ПОЛНЫЙ СБРОС ВСЕГО ПЛАНА
+    // =========================================================================
+    let confirmReset = false;
+    let confirmResetTimer = null;
+
+    function resetBtnLabel() {
+      return `Сбросить весь прогресс плана (${Object.keys(appState.doneSessions).length} / 16)`;
+    }
+
+    function handleFullReset() {
+      const btn = document.getElementById('btn-reset-all');
+      if (!confirmReset) {
+        confirmReset = true;
+        btn.textContent = '⚠️ Нажми ещё раз для полного сброса!';
+        btn.className = 'w-full py-3.5 px-4 rounded-2xl font-extrabold text-xs bg-rose-600 border-2 border-white text-white tap-anim';
+        clearTimeout(confirmResetTimer);
+        confirmResetTimer = setTimeout(() => {
+          confirmReset = false;
+          btn.textContent = resetBtnLabel();
+          btn.className = 'w-full py-3.5 px-4 rounded-2xl font-bold text-xs bg-rose-950/60 border border-rose-500/40 text-rose-300 hover:bg-rose-900/60 tap-anim';
+        }, 3500);
+      } else {
+        confirmReset = false;
+        clearTimeout(confirmResetTimer);
+        appState.doneSessions = {};
+        appState.doneExercises = {};
+        appState.exerciseLogs = {};
+        appState.cardioLog = { min: '', hr: '' };
+        writeStorage();
+        renderAll();
+        btn.textContent = resetBtnLabel();
+        btn.className = 'w-full py-3.5 px-4 rounded-2xl font-bold text-xs bg-rose-950/60 border border-rose-500/40 text-rose-300 hover:bg-rose-900/60 tap-anim';
+        showToast('Весь прогресс сброшен на 0 / 16');
+      }
+    }
+
+    function renderAll() {
+      renderProgress();
+      renderWorkoutsGrid();
+      renderCalendarGrid();
+      renderPrograms();
+    }
+
+    window.addEventListener('hashchange', () => {
+      readInitialLocalState();
+      renderAll();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      readInitialLocalState();
+      setActiveTab(appState.activeTab);
+      renderAll();
+    });
+  </script>
+
+  <!-- ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ (FIREBASE FIRESTORE) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const statusEl = document.getElementById('storage-status');
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          if (statusEl) {
+            statusEl.textContent = '● Автосохранение на устройстве ✓';
+            statusEl.className = 'text-emerald-300 flex items-center gap-1';
+          }
+          return;
+        }
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) return;
+
+        const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'workout_tracker', 'main_plan');
+
+        window.__cloudSaveFn = async (stateObj) => {
+          if (!auth.currentUser) return;
+          try {
+            if (statusEl) {
+              statusEl.textContent = '● Сохранение в облако...';
+              statusEl.className = 'text-amber-300 flex items-center gap-1';
+            }
+            await setDoc(userDocRef, {
+              doneSessions: stateObj.doneSessions || {},
+              doneExercises: stateObj.doneExercises || {},
+              exerciseLogs: stateObj.exerciseLogs || {},
+              cardioLog: stateObj.cardioLog || { min: '', hr: '' },
+              updatedAt: Date.now()
+            }, { merge: true });
+
+            if (statusEl) {
+              statusEl.textContent = '● Сохранено в облако ✓';
+              statusEl.className = 'text-emerald-300 flex items-center gap-1';
+            }
+          } catch (err) {
+            if (statusEl) {
+              statusEl.textContent = '● Офлайн (сохрани файл внизу)';
+              statusEl.className = 'text-amber-300 flex items-center gap-1';
+            }
+          }
+        };
+
+        onSnapshot(userDocRef, (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            appState.doneSessions = data.doneSessions || {};
+            appState.doneExercises = data.doneExercises || {};
+            appState.exerciseLogs = data.exerciseLogs || {};
+            appState.cardioLog = data.cardioLog || { min: '', hr: '' };
+            renderAll();
+          }
+          if (statusEl) {
+            statusEl.textContent = '● Облако подключено ✓';
+            statusEl.className = 'text-emerald-300 flex items-center gap-1';
+          }
+        }, (err) => {
+          if (statusEl) {
+            statusEl.textContent = '● Автосохранение на устройстве ✓';
+            statusEl.className = 'text-amber-300 flex items-center gap-1';
+          }
+        });
+
+      } catch (e) {
+        if (statusEl) {
+          statusEl.textContent = '● Локальный режим (кнопка «Скачать»)';
+          statusEl.className = 'text-amber-300 flex items-center gap-1';
+        }
+      }
+    }
+
+    initCloudSync();
+  </script>
+</body>
+</html>
