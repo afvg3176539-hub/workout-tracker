@@ -799,6 +799,24 @@
       }
     }
 
+    // Краткая сводка «прошлый раз» для карточки тренировки
+    function getLastSessionSummary(type) {
+      try {
+        if (type === 'K') {
+          const min = (appState.cardioLog && appState.cardioLog.min) || '';
+          return min ? `${min} мин` : '';
+        }
+        const program = type === 'A' ? PROGRAM_A : PROGRAM_B;
+        const parts = [];
+        program.forEach(ex => {
+          const log = appState.exerciseLogs[ex.id];
+          if (log && log.w) parts.push(log.w);
+        });
+        if (!parts.length) return '';
+        return parts.join(' · ') + ' кг';
+      } catch (e) { return ''; }
+    }
+
     function renderWorkoutsGrid() {
       const grid = document.getElementById('workouts-grid');
       grid.innerHTML = '';
@@ -807,6 +825,7 @@
       SESSIONS.forEach(s => {
         const isDone = !!appState.doneSessions[s.id];
         const isToday = s.date === todayStr;
+        const lastSummary = getLastSessionSummary(s.type);
 
         let cardClass = '';
         let badgeClass = '';
@@ -865,6 +884,7 @@
             <div class="text-xs font-extrabold mt-0.5 ${subTextClass}">
               ${isDone ? '✓ ' + s.name : s.name}
             </div>
+            ${lastSummary ? `<div class="text-[10px] font-bold mt-0.5 opacity-75">Прошлый: ${lastSummary}</div>` : ''}
           </div>
         `;
 
