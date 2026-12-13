@@ -6,6 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Тренировки">
+  <meta name="theme-color" content="#0B0F19">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
   <title>Трекер тренировок — 4 недели</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -444,6 +447,59 @@
     const LS_KEY = 'wt4w_state_v1';
     window.__cloudSaveFn = null;
 
+    // IndexedDB — главное надёжное хранилище: iOS НЕ сносит его
+    // у веб-приложений с иконки на домашнем экране (в отличие от localStorage)
+    const IDB_NAME = 'wt4w-db';
+    const IDB_STORE = 'kv';
+    const IDB_KEY = 'state';
+    let idbReady = null;
+
+    function idbOpen() {
+      if (idbReady) return idbReady;
+      idbReady = new Promise((resolve) => {
+        let rq;
+        try { rq = indexedDB.open(IDB_NAME, 1); }
+        catch (e) { resolve(null); return; }
+        rq.onupgradeneeded = () => {
+          try { rq.result.createObjectStore(IDB_STORE); } catch (e) {}
+        };
+        rq.onsuccess = () => resolve(rq.result);
+        rq.onerror = () => resolve(null);
+        rq.onblocked = () => resolve(null);
+      });
+      return idbReady;
+    }
+
+    async function idbSave(compact) {
+      const db = await idbOpen();
+      if (!db || !compact) return;
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(compact, IDB_KEY);
+      } catch (e) {}
+    }
+
+    async function idbLoad() {
+      const db = await idbOpen();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const rq = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(IDB_KEY);
+          rq.onsuccess = () => resolve(rq.result || null);
+          rq.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    function lsAvailable() {
+      try {
+        const k = '__wt4w_probe__';
+        window.localStorage.setItem(k, '1');
+        window.localStorage.removeItem(k);
+        return true;
+      } catch (e) { return false; }
+    }
+
     let appState = {
       activeTab: 'all',
       doneSessions: {},
@@ -462,7 +518,8 @@
           m: mask.toString(16),
           e: Object.keys(st.doneExercises),
           l: st.exerciseLogs,
-          c: st.cardioLog
+          c: st.cardioLog,
+          t: Date.now()
         };
         const json = JSON.stringify(payload);
         return btoa(unescape(encodeURIComponent(json)));
@@ -494,7 +551,8 @@
           doneSessions,
           doneExercises,
           exerciseLogs: payload.l || {},
-          cardioLog: payload.c || { min: '', hr: '' }
+          cardioLog: payload.c || { min: '', hr: '' },
+          _ts: payload.t || 0
         };
       } catch (e) {
         return null;
@@ -563,6 +621,8 @@
       try {
         if (compact) window.name = NAME_PREFIX + compact;
       } catch (e) {}
+
+      try { idbSave(compact); } catch (e) {}
     }
 
     function downloadSelfWithState() {
@@ -1056,8 +1116,39 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       readInitialLocalState();
-      setActiveTab(appState.activeTab);
-      renderAll();
+
+      // СНАЧАЛА сверяемся с IndexedDB (главное хранилище, iOS его не сносит),
+      // и только потом рисуем. Иначе setActiveTab -> writeStorage затрёт
+      // свежее состояние в IDB пустым начальным.
+      idbLoad().then(saved => {
+        if (saved) {
+          const fromIdb = decodeCompactState(saved);
+          if (fromIdb) {
+            const tsSync = appState._ts || 0;
+            const tsIdb = fromIdb._ts || 0;
+            if (tsIdb > tsSync) {
+              appState = fromIdb;
+            } else if (tsSync > tsIdb) {
+              idbSave(encodeCompactState(appState));
+            }
+          }
+        } else if ((appState._ts || 0) > 0) {
+          idbSave(encodeCompactState(appState));
+        }
+
+        setActiveTab(appState.activeTab);
+        renderAll();
+
+        // Честный статус: если хранилищ нет — предупреждаем красным
+        const stEl = document.getElementById('storage-status');
+        const okLs = lsAvailable();
+        idbOpen().then(db => {
+          if (!db && !okLs && stEl) {
+            stEl.textContent = '⚠ Хранилище недоступно — прогресс не сохранится!';
+            stEl.className = 'text-rose-400 flex items-center gap-1';
+          }
+        });
+      });
     });
   </script>
 
@@ -1140,7 +1231,7 @@
         }, (err) => {
           if (statusEl) {
             statusEl.textContent = '● Автосохранение на устройстве ✓';
-            statusEl.className = 'text-amber-300 flex items-center gap-1';
+            statusEl.className = 'text-emerald-300 flex items-center gap-1';
           }
         });
 
