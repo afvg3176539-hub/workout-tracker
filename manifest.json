@@ -1,0 +1,20 @@
+{
+  "name": "Трекер тренировок — 4 недели",
+  "short_name": "Тренировки",
+  "description": "Трекер 4-недельного плана тренировок с гантелями",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0F19",
+  "theme_color": "#0B0F19",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
